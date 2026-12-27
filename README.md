@@ -347,6 +347,8 @@ ARP는 2계층 프로토콜이라 IPsec의 보호 대상이 아니고, 외부망
 
 `run.sh`의 ARP 절은 공격자가 `client`와 `gw` 양쪽을 속여 경로에 끼어든 뒤, 공격자 자신의 인터페이스(`atk0`)에서 캡처해 결과를 봅니다. 위조는 2초 간격으로 나가므로, 캐시가 바뀔 때까지 기다렸다가 확인합니다.
 
+거짓 ARP를 보내고 멈추는 공격 스크립트(`arp_spoof_start`, `arp_spoof_stop`, arpspoof 활용)는 직접 작성했습니다 → [run.sh](run.sh)
+
 ```mermaid
 sequenceDiagram
   participant C as client
@@ -557,4 +559,4 @@ flowchart LR
 
 ## AI 도구 사용
 
-스크립트와 문서 초안은 AI 도구(Claude Code)로 작성했습니다. 구성 범위와 검사 항목은 직접 정했고, 실행 결과는 직접 확인했습니다.
+스크립트와 문서 초안은 AI 도구(Claude Code)로 작성했습니다. ARP 스푸핑 공격 스크립트(arpspoof 활용)는 직접 작성했습니다. 구성 범위와 검사 항목은 직접 정했고, 실행 결과는 직접 확인했습니다.
