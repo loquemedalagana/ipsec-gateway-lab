@@ -1,0 +1,35 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 4 — 3.1 장애 실험 4종 (a)~(d): 무엇을 깨뜨렸고, 패킷이 어디서 멈췄고, 결과가 무엇인가
+%% 출처: run.sh 6절 (xfrm state flush, --terminate --ike gw, --load-creds --clear 로 PSK 교체), out/summary.md 장애 실험 표, out/fault_gw_wan.txt, out/recover_wan.txt, out/fault_psk_wan.txt, lab/swanctl/client.conf (start_action = trap)
+%% 배치: 한 줄이 실험 하나(위에서부터 a·b·c·d), 왼쪽→오른쪽으로 원인 → 관측 → 결과.
+%%       2×2 카드로 묶으면 같은 인쇄 폭에서 글자가 6~8pt 로 줄어들어, 글자가 크게 나오는 이 배치로 했다
+%% 빨간 상자 = 차단(fail-closed, 평문 유출 없음), 초록 상자 = 복구. 건수는 실행마다 달라서 0 인 것만 적었다(나머지는 본문 표)
+flowchart LR
+  A1["(a) flush gw kernel SA<br/>ip -n gw xfrm state flush"]
+  A2["client still sends ESP<br/>gw cannot decrypt<br/>XfrmInNoStates"]
+  A3["DROP<br/>plaintext leak 0<br/>reached app 0"]
+  B1["(b) flush client kernel SA too<br/>ip -n client xfrm state flush"]
+  B2["policy stays, SA is gone<br/>client drops on send<br/>XfrmOutNoStates"]
+  B3["DROP<br/>ESP 0, plaintext 0<br/>daemon still lists SA"]
+  C1["(c) terminate IKE SA<br/>swanctl --terminate --ike gw"]
+  C2["trap policy catches request<br/>IKE_SA_INIT + IKE_AUTH<br/>new SA installed"]
+  C3["ALLOW (recovered)<br/>ESP only<br/>plaintext leak 0"]
+  D1["(d) wrong PSK on client<br/>swanctl --load-creds --clear"]
+  D2["IKE_SA_INIT + IKE_AUTH<br/>AUTHENTICATION_FAILED<br/>no SA installed"]
+  D3["DROP<br/>ESP 0, plaintext 0<br/>reached app 0"]
+  A1 --> A2
+  A2 --> A3
+  B1 --> B2
+  B2 --> B3
+  C1 --> C2
+  C2 --> C3
+  D1 --> D2
+  D2 --> D3
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  class A1,B1,C1,D1 pod
+  class A2,B2,C2,D2 enc
+  class A3,B3,D3 risk
+  class C3 ok
