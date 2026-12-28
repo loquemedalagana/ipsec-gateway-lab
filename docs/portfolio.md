@@ -1,6 +1,6 @@
 # IPsec VPN 게이트웨이와 접근통제 분리 설계
 
-> **문서 용도**: Security Infrastructure Technical Portfolio (PDF 변환용 마크다운 초안)  
+> **문서 용도**: Security Infrastructure Technical Portfolio (PDF 빌드용 마크다운 원본)  
 > **작성자**: 김승원  
 > **기간**: 2026.11.15 – 진행 중 (IaC 확장 예정)  
 > **스택**: Linux Network Namespaces (`ip netns`) · xfrm · strongSwan (IKEv2) · nftables · Docker · kind · Cilium 1.20.1  
@@ -100,7 +100,7 @@
 | --- | --- | --- |
 | ESP (기밀성·무결성) | `proto esp` | 외부망 캡처의 `ESP(spi=…)` |
 | 터널 모드 (원본 IP 헤더 보호) | `mode tunnel` | 외부망에 바깥 주소(`10.0.1.2 > 10.0.1.1`)만 노출, `10.9.0.2` 미노출 |
-| SA (단방향 보안 연관, SPI 식별) | 방향별 `ip xfrm state` 2개 | 송수신 방향마다 다른 SPI가 캡처에 기록됨 |
+| SA / SAD (보안 연관 데이터베이스, SPI 식별) | 방향별 `ip xfrm state` 2개 | 송수신 방향마다 다른 SPI가 캡처에 기록됨 |
 | SPD (보안 정책 데이터베이스) | `ip xfrm policy` (`start_action = trap`) | 보호 대역(`10.9.0.2 ↔ 10.0.2.0/23`) 트래픽만 ESP 적용 |
 | 재전송 방지 (순서 번호·윈도우) | `replay-window 32` | 캡처의 순차 증가 `seq=0x1, 0x2, …` |
 | 인증 암호화 (AEAD) | `aead rfc4106(gcm(aes))` | `ip xfrm state` 출력 |
@@ -114,7 +114,7 @@
 
 ### 2.1 ESP 터널 캡슐화와 라우팅 구조
 
-`client` 네임스페이스에는 외부망 인터페이스(`wan0`, `10.0.1.2`)와 별도로 `dummy` 인터페이스(`vip0`, `10.9.0.2/32`)를 두었습니다. 내부 대역(`10.0.2.0/23`)으로 향하는 라우팅에 `src 10.9.0.2`를 지정해, 내부 서버로 보내는 요청이 항상 터널 안 주소를 출발지로 쓰도록 구성했습니다(`lab/setup.sh`).
+`client` 네임스페이스에는 외부망 인터페이스(`wan0`, `10.0.1.2`)와 별도로 `dummy` 인터페이스(`vip0`, `10.9.0.2/32`)를 두었습니다. 내부 대역(`10.0.2.0/23`)으로 향하는 라우팅에 `src 10.9.0.2`를 지정해, 내부 서버로 보내는 요청이 항상 터널 안 주소를 출발지로 쓰도록 구성했습니다(`lab/setup.sh`). ESP는 전송 모드(Transport Mode)가 아닌 **터널 모드**(Tunnel Mode)를 사용했는데, 원본 IP 헤더의 내부 사설 주소(`10.9.0.2`)와 내부 목적지(`10.0.2.10`)까지 암호화해 외부망에서 내부 토폴로지를 숨기기 위해서입니다.
 
 ![그림 2. ESP 터널 모드 패킷 캡슐화 단면도](diagrams/02_esp_encap.svg)
 
@@ -122,7 +122,7 @@
 
 ### 2.2 게이트웨이 접근제어와 이유별 로깅 (`lab/policy.nft`)
 
-게이트웨이(`gw`)의 `forward` 체인은 기본 정책을 `drop`으로 두고, 이미 수립된 연결의 응답과 명시 허용 1건만 통과시킵니다. 핵심은 `meta ipsec exists` 조건으로 **IPsec 터널을 거쳐 복호화된 패킷인지**를 커널 메타데이터로 확인한다는 점입니다.
+게이트웨이(`gw`)의 `forward` 체인은 기본 정책을 `drop`으로 두고, 이미 수립된 연결의 응답과 명시 허용 1건만 통과시킵니다. `ct state established,related accept` 규칙은 리눅스 `conntrack` 기반의 **상태 기반 방화벽**(Stateful Inspection)으로 동작해, 허용된 연결의 응답과 후속 패킷만 통과시킵니다. 핵심은 `meta ipsec exists` 조건으로 **IPsec 터널을 거쳐 복호화된 패킷인지**를 커널 메타데이터로 확인한다는 점입니다.
 
 ```nft
 table inet gw {
@@ -271,7 +271,11 @@ ARP는 2계층 프로토콜이므로 IPsec의 보호 대상이 아니며, 외부
 | 대조군 (터널 없는 요청) 평문 노출 | 1개 | IPsec이 없으면 목적지 주소·포트가 그대로 노출 |
 | 정적 ARP(`permanent`) 적용 후 재공격 | 캐시 유지 | 위조 ARP 응답을 무시해 경로 탈취 자체를 차단 |
 
-공격자가 L2 경로를 완전히 장악하더라도 IPsec 터널 내부의 내용과 주소는 볼 수 없으며, 가능한 영향은 패킷 전달을 끊는 가용성 공격과 트래픽 존재 여부 파악으로 제한됩니다.
+실험 결과를 기밀성·무결성·가용성(CIA 3요소) 관점으로 정리하면 다음과 같습니다.
+
+- **기밀성**: 경로가 탈취된 상황에서도 터널 내부 평문은 0건으로 유지되었습니다. 다만 트래픽의 존재 여부는 드러납니다.
+- **무결성·재전송 방지**: ESP ICV와 replay window로 보호하도록 설계했으며, 실제 변조·재전송 공격 테스트는 5장의 향후 과제로 분리했습니다.
+- **가용성**: L2 경로를 탈취한 공격자가 패킷을 드롭할 위협은 남으며, 정적 ARP로 캐시 변조 자체를 차단해 완화합니다. 이번 실험에서는 `client` 캐시에 적용해 확인했습니다.
 
 ### 3.3 비교 실험: 쿠버네티스 노드 간 투명 암호화 (Cilium IPsec) `[로컬 실습 검증]` `[CI 검증]`
 
@@ -426,6 +430,16 @@ ipsec-gateway-lab/
 │   └── swanctl/
 │       ├── client.conf       # 클라이언트 IKEv2 설정 (start_action = trap)
 │       └── gw.conf           # 게이트웨이 IKEv2 설정
+├── docs/
+│   ├── portfolio.md          # 포트폴리오 본문 (PDF 빌드용 원본)
+│   ├── diagrams/
+│   │   ├── 01_topology.mmd / .svg ~ 08_capture_point.mmd / .svg  # 그림 1~8
+│   │   └── mermaid.json      # 그림 색·글꼴·간격 설정
+│   └── build/
+│       ├── build.sh          # HTML 빌드 및 배포용 ZIP 조립
+│       ├── render_figures.sh # .mmd -> .svg 렌더링
+│       ├── cover.html        # 표지
+│       └── print.css         # 인쇄용 스타일
 └── cilium/
     ├── kind.yaml             # 2노드 kind 클러스터 설정
     ├── env.sh                # 클러스터·버전 공통 변수
