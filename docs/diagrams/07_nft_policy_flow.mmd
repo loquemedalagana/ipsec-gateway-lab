@@ -1,0 +1,28 @@
+%%{init: {"htmlLabels": false, "themeCSS": ".edgeLabel rect{opacity:1;}", "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 7 — 4.1 게이트웨이 nftables forward 체인의 판정 순서와 이유별 nflog 기록
+%% 출처: lab/policy.nft (규칙 4줄의 순서 그대로), run.sh (log_start: tcpdump -i nflog:1 / nflog:2 → out/drop_no_tunnel.txt / out/drop_not_allowed.txt)
+%% 위에서 아래로 규칙 순서. 초록 = accept, 빨강 = 카운터 + nflog + drop. 규칙 4 에는 조건이 없다(앞에서 걸리지 않은 나머지 전부)
+%% 체인의 policy drop 은 규칙 4 가 나머지를 전부 받으므로 실제로는 닿지 않는다
+%% 바깥 묶음 상자를 두면 그림이 인쇄 높이 한도(120mm)에 걸려 글자가 줄어든다 — 체인 이름은 첫 상자에 적었다
+flowchart TB
+  R1["gw: chain forward (policy drop)<br/>rule 1: ct state established,related ?"]
+  R2["rule 2: meta ipsec exists ?<br/>10.9.0.2 → 10.0.2.10 tcp dport 8080"]
+  R3["rule 3: meta ipsec missing ?"]
+  A1["accept<br/>reply of an allowed flow"]
+  A2["counter allow_app<br/>accept"]
+  N1["counter deny_no_tunnel<br/>log group 1 → nflog:1, drop<br/>out/drop_no_tunnel.txt"]
+  N2["rule 4: counter deny_not_allowed<br/>log group 2 → nflog:2, drop<br/>out/drop_not_allowed.txt"]
+  R1 -- "yes" --> A1
+  R1 -- "no" --> R2
+  R2 -- "yes" --> A2
+  R2 -- "no" --> R3
+  R3 -- "yes" --> N1
+  R3 -- "no" --> N2
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  class R1,R2,R3 pod
+  class A1,A2 ok
+  class N1,N2 risk
+  linkStyle 0,2 stroke:#0F6E56
+  linkStyle 4,5 stroke:#A32D2D

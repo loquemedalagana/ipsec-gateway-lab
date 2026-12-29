@@ -1,0 +1,33 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 2 — 2.1 ESP 터널 모드 캡슐화 단면도
+%% 출처: lab/setup.sh (vip0 10.9.0.2, route ... src 10.9.0.2), lab/swanctl/client.conf (mode = tunnel, esp_proposals = aes128gcm16), out/capture_wan.txt (바깥 주소와 ESP(spi, seq)만 보임)
+%% 위 = xfrm 을 지나기 전 원본 패킷, 아래 = 외부망(net: br0)을 지나는 패킷. 상자 순서가 패킷의 앞→뒤다(상자 사이 선은 없다)
+%% 파란 상자 = 암호화되어 외부망에서 보이지 않는 부분(원본 IP 헤더 포함), 흰 상자 = 외부망에서 보이는 부분
+%% ESP 트레일러(패딩·next header)와 IV 는 폭 때문에 뺐다
+flowchart TB
+  subgraph ORG["1. original packet (before xfrm)"]
+    direction LR
+    A1["IP header<br/>10.9.0.2 → 10.0.2.10"]
+    A2["TCP<br/>dport 8080"]
+    A3["HTTP<br/>GET /"]
+    A1 ~~~ A2
+    A2 ~~~ A3
+  end
+  subgraph WIRE["2. on the wire (net: br0): ESP tunnel mode"]
+    direction LR
+    B1["new IP header<br/>10.0.1.2 → 10.0.1.1"]
+    B2["ESP header<br/>SPI, seq"]
+    B3["encrypted (AES-GCM)<br/>original IP header + TCP + HTTP<br/>10.9.0.2 → 10.0.2.10:8080, GET /"]
+    B4["ESP ICV<br/>auth tag"]
+    B1 ~~~ B2
+    B2 ~~~ B3
+    B3 ~~~ B4
+  end
+  ORG ==> WIRE
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef wire fill:#FFFFFF,stroke:#185FA5,color:#042C53
+  class A1,A2,A3 pod
+  class B3 enc
+  class B1,B2,B4 wire
+  linkStyle 5 stroke:#185FA5,stroke-width:3px

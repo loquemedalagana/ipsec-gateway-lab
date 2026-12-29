@@ -1,0 +1,30 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 5 — 3.2 ARP 스푸핑 공격(1→2→3a), 대조군(3b), 정적 ARP 방어(4)
+%% 출처: lab/setup.sh (attacker 를 br0 세 번째 포트에, ip_forward=1), run.sh 5절 (arpspoof -i atk0 -t 10.0.1.2 -r 10.0.1.1, atk0 캡처, neigh replace ... nud permanent), out/arp_tunnel_atk.txt, out/arp_plain_atk.txt
+%% 윗줄 = 공격과 관측, 아랫줄 = 방어. 굵은 파란 선 = 터널 요청(ESP), 빨간 선 = 터널 없는 대조군(평문)
+%% 26 은 공격자 인터페이스 캡처의 ESP 줄 수다(전달한 패킷이 들어올 때와 나갈 때 각각 찍힌다)
+%% 정적 ARP 는 client 에만 걸고 client 캐시만 확인했다(run.sh 5-1)
+flowchart LR
+  S1["1. normal<br/>br0 switches by learned MAC<br/>attacker sees no unicast"]
+  S2["2. arpspoof from attacker<br/>-t 10.0.1.2 -r 10.0.1.1<br/>client cache: attacker MAC"]
+  S3["3a. tunnel request<br/>ALLOW via attacker<br/>ESP only (26 captured)<br/>inner addr / port / HTTP: 0"]
+  S4["3b. control: no tunnel<br/>attacker sees plaintext TCP<br/>dst 10.0.2.10:8080 exposed"]
+  D1["4. static ARP on client<br/>10.0.1.1 nud permanent"]
+  D2["arpspoof again<br/>forged replies ignored"]
+  D3["client cache unchanged<br/>path hijack blocked"]
+  S1 --> S2
+  S2 ==> S3
+  S2 --> S4
+  D1 --> D2
+  D2 --> D3
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  class S1 pod
+  class S2,S4 risk
+  class S3 enc
+  class D1,D2,D3 ok
+  linkStyle 1 stroke:#185FA5,stroke-width:3px
+  linkStyle 2 stroke:#A32D2D
+  linkStyle 3,4 stroke:#0F6E56

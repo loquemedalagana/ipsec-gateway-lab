@@ -1,0 +1,32 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 3 — 2.3 수동 키(v1.2까지) vs IKEv2: SA 가 커널에 들어가기까지의 순서
+%% 출처(IKEv2): lab/setup.sh (charon 2개, swanctl --initiate), lab/swanctl/client.conf·gw.conf (psk, x25519, local_ts/remote_ts), out/recover_wan.txt (ikev2_init → ikev2_auth → ESP)
+%% 출처(수동 키): git 태그 v1.2 의 lab/setup.sh (key() 로 만든 값, spi 0x1001·0x1002, xfrm state add·policy add 각 4회)
+%% 위 = 수동 키, 아래 = IKEv2. 두 단의 마지막 파란 상자는 같다 — 패킷 암호화는 두 방식 모두 커널(xfrm)이 한다
+%% 키 교체(rekey) 때는 아래 단의 세 번째 상자가 새 SPI 로 다시 일어난다(run.sh 4절)
+flowchart TB
+  subgraph MAN["manual keying (up to v1.2)"]
+    direction LR
+    M1["setup script<br/>random key, fixed SPI<br/>0x1001 / 0x1002"]
+    M2["ip xfrm state add x4<br/>ip xfrm policy add x4<br/>on client and gw"]
+    M3["ESP traffic<br/>kernel xfrm encrypts"]
+    M1 --> M2
+    M2 --> M3
+  end
+  subgraph IKE["IKEv2 (current): charon daemon on client and gw"]
+    direction LR
+    I1["IKE_SA_INIT<br/>X25519 key exchange<br/>UDP 500"]
+    I2["IKE_AUTH<br/>PSK mutual auth<br/>traffic selectors"]
+    I3["charon installs<br/>SA + SP in kernel<br/>new SPI on rekey"]
+    I4["ESP traffic<br/>kernel xfrm encrypts"]
+    I1 --> I2
+    I2 --> I3
+    I3 --> I4
+  end
+  MAN ~~~ IKE
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  class M1,M2 pod
+  class I1,I2,I3 ok
+  class M3,I4 enc

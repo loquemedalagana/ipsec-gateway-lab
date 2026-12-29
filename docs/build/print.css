@@ -1,0 +1,55 @@
+/* 포트폴리오 PDF 인쇄용 스타일 — build.sh 가 HTML 에 넣는다. Chrome "PDF로 저장" 기준 */
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+html { font-size: 10.5pt; }
+body { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+       line-height: 1.6; color: #111; max-width: none; margin: 0; padding: 0; }
+/* 위계: 장 = 굵은 선(3px, 진함) / 절 = 얇은 연한 선 / 소제목 = 왼쪽 초록 막대 */
+h1 { font-size: 17pt; margin: 0 0 0.7em; padding: 0.45em 0 0.25em; border-top: 3px solid #222; border-bottom: 1px solid #555; }
+h2 { font-size: 13.5pt; margin: 1.6em 0 0.55em; padding-top: 0.55em; border-top: 0.6px solid #cfcfcf; }
+h2 .secnum { color: #0F6E56; margin-right: 0.3em; }
+h3 { font-size: 11.5pt; margin: 1.2em 0 0.45em; padding-left: 0.45em; border-left: 3px solid #1D9E75; }
+h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
+p { margin: 0.45em 0; orphans: 3; widows: 3; }
+/* 목록은 바로 위 소개 문단에 붙이고, 끝난 뒤에만 띄운다 (브라우저 기본 위아래 1em 대신) */
+ul, ol { margin: 0.3em 0 0.7em; }
+blockquote { margin: 0.6em 0; padding: 0.3em 0.8em; border-left: 3px solid #999; color: #333; background: #f6f6f6; }
+table { border-collapse: collapse; width: 100%; table-layout: auto; margin: 0.6em 0; font-size: 8.8pt; line-height: 1.45;
+        break-inside: auto; }
+col { width: auto !important; }
+th { white-space: nowrap; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+thead { display: table-header-group; }
+th, td { border: 0.6px solid #888; padding: 3px 5px; vertical-align: top; text-align: left; }
+th { background: #eee; }
+tr.pick td { background: #e6f2ee; }   /* 1.2 표에서 이 문서가 고른 문제(①②) 행 — build.sh 가 class 를 붙인다 */
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.88em; background: #f2f2f2; padding: 0 2px;
+       word-break: break-all; }
+pre { background: #f4f4f4; border: 0.6px solid #ccc; padding: 6px 8px; font-size: 8pt; line-height: 1.4;
+      white-space: pre-wrap; word-break: break-all; break-inside: avoid; page-break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: 1em; }
+figure, p:has(> img) { break-inside: avoid; page-break-inside: avoid; text-align: center; margin: 0.8em 0; }
+img { max-width: 100%; max-height: 120mm; }
+img[alt^="그림 2."] { max-height: 145mm; }
+em { color: #333; }
+/* 그림 아래 pandoc 이 넣는 짧은 제목(figcaption)은 숨긴다 — 본문 캡션 문단이 같은 번호로 바로 아래에 있다 */
+figcaption { display: none; }
+figure { margin: 0.8em 0 0.2em; }
+.caption { font-size: 8.8pt; color: #666; line-height: 1.5; margin: 0.2em 0 0.9em; }
+.caption b { color: #444; font-weight: 600; }
+.caption code { font-size: 0.95em; }
+figure .caption { text-align: left; }
+.codecap { break-inside: avoid; page-break-inside: avoid; }
+table + p { margin-top: 1em; }
+.src { margin-top: 1.1em; padding-top: 0.45em; border-top: 0.6px solid #bbb; font-size: 8.8pt; color: #666; line-height: 1.5; }
+.src b { color: #444; font-weight: 600; }
+hr { border: 0; border-top: 0.6px solid #aaa; margin: 1em 0; }
+.pagebreak { break-before: page; page-break-before: always; }
+a { color: #114; text-decoration: none; }
+/* 표지 — build.sh 가 cover.html 을 합본 맨 앞에 넣는다. A4 한 쪽, 왼쪽 정렬, 본문과 같은 초록 */
+.cover { box-sizing: border-box; height: 255mm; display: flex; flex-direction: column; padding-top: 38mm; }
+.cover-org { font-size: 10.5pt; font-weight: 600; color: #0F6E56; margin: 0 0 24mm; }
+.cover-title { font-size: 24pt; font-weight: 700; line-height: 1.35; color: #111; margin: 0; }
+.cover-rule { width: 28mm; border-top: 2px solid #1D9E75; margin: 8mm 0 7mm; }
+.cover-sub { font-size: 13pt; line-height: 1.6; color: #555; margin: 0; }
+.cover-meta { margin-top: auto; font-size: 10.5pt; line-height: 1.9; color: #222; }
+.cover-meta span { display: inline-block; width: 4.2em; color: #777; }

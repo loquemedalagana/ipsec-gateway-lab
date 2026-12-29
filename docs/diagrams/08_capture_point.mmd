@@ -1,0 +1,29 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 8 — 4.2 캡처 위치에 따라 같은 요청이 다르게 보인다: 수신 측 종단(gw-wan) vs 중간 브리지(net: br0)
+%% 출처(오른쪽): lab/setup.sh (net 네임스페이스의 br0), run.sh (cap_start: ip netns exec net tcpdump -i br0), out/capture_wan.txt (ESP 만)
+%% 출처(왼쪽): docs/portfolio.md 4.2 의 2) — 초기 구성에서 겪은 일. 지금 run.sh 는 gw-wan 을 캡처하지 않는다
+%% 왼쪽 빨강 = 암호문과 복호화된 평문이 함께 찍혀 "외부망 평문 0건" 검사가 틀리게 실패하는 자리, 오른쪽 파랑 = 제3자가 보는 것(ESP 만)
+%% 서로 선이 없는 두 묶음은 나중에 적은 것이 왼쪽에 놓인다 — gw-wan 을 왼쪽에 두려고 br0 을 먼저 적었다
+flowchart TB
+  subgraph MID["capture on br0 (middle, net namespace)"]
+    M1["ESP crosses br0<br/>10.0.1.2 → 10.0.1.1"]
+    M2["bridge only forwards<br/>no SA, no decryption"]
+    M3["tcpdump -i br0 shows<br/>ESP only<br/>inner addr / port: 0"]
+    M1 ==> M2
+    M2 ==> M3
+  end
+  subgraph END["capture on gw-wan (receiving end)"]
+    E1["ESP arrives on gw-wan<br/>10.0.1.2 → 10.0.1.1"]
+    E2["kernel xfrm decrypts<br/>inner packet re-injected<br/>on the same interface"]
+    E3["tcpdump -i gw-wan shows<br/>ESP + plaintext SYN<br/>10.9.0.2 → 10.0.2.10:8080"]
+    E1 --> E2
+    E2 --> E3
+  end
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  class E1,E2,M2 pod
+  class M1,M3 enc
+  class E3 risk
+  linkStyle 0,1 stroke:#185FA5,stroke-width:3px
+  linkStyle 2,3 stroke:#A32D2D

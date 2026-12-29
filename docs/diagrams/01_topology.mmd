@@ -1,0 +1,39 @@
+%%{init: {"htmlLabels": false, "flowchart": {"wrappingWidth": 600}}}%%
+%% 그림 1 — 1.2 전체 토폴로지와 패킷 캡처 지점
+%% 출처: lab/setup.sh (네임스페이스 6개·주소·veth·br0·attacker 포트), lab/policy.nft (forward 기본 거부), run.sh (cap_start: br0·gw-app, atk_cap_start: atk0)
+%% 굵은 파란 선 = ESP 터널(client-gw), 초록 선 = 허용된 평문(gw-app → app), 빨간 점선 = 차단(db)과 공격자 포트
+%% 노란 상자 = tcpdump 캡처 지점 1(br0, 암호문)·2(gw-app, 복호화된 평문). attacker 의 atk0 캡처(3)는 ARP 실험(run.sh 5절)에서만 쓴다
+%% 인쇄 폭(178mm)에서 글자가 작아지지 않게 상자 안 글은 짧게 줄였다 — gw 내부 주소(10.0.2.1, 10.0.3.1)와 vip0 이름은 본문 표에 있다
+%% 첫 줄 init: 설치된 mmdc 는 mermaid.json 의 flowchart.htmlLabels 를 따르지 않아 그림마다 직접 끈다(글자 잘림 방지).
+%%            wrappingWidth 는 라벨이 200px 에서 저절로 꺾이지 않게 한다 — 줄바꿈은 <br/> 로만 한다
+flowchart LR
+  C["client<br/>wan0 10.0.1.2<br/>tunnel 10.9.0.2"]
+  ATK["attacker<br/>atk0 10.0.1.3<br/>capture 3"]
+  BR(["net: br0<br/>capture 1"])
+  subgraph GW["gw (VPN gateway)"]
+    direction TB
+    G1["gw-wan 10.0.1.1<br/>IPsec + nftables"]
+    GA(["gw-app<br/>capture 2"])
+    G1 --> GA
+  end
+  APP["app (allowed)<br/>10.0.2.10:8080"]
+  DB["db (denied)<br/>10.0.3.20:5432"]
+  C ==> BR
+  BR ==> GW
+  ATK -.- BR
+  GW --> APP
+  GW -.-> DB
+  classDef pod fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef enc fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  classDef cap fill:#FAEEDA,stroke:#854F0B,color:#412402
+  class C pod
+  class G1 enc
+  class APP ok
+  class DB,ATK risk
+  class BR,GA cap
+  %% 선 번호는 적은 순서다: 0 = gw 안(gw-wan → gw-app), 1·2 = ESP, 3 = attacker 포트, 4 = app, 5 = db
+  linkStyle 1,2 stroke:#185FA5,stroke-width:3px
+  linkStyle 3,5 stroke:#A32D2D
+  linkStyle 0,4 stroke:#0F6E56
